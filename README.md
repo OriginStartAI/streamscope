@@ -29,7 +29,7 @@ npm run build
 
 - Decodes a synthetic OpenAI-style byte stream with a streaming UTF-8 decoder.
 - Parses SSE blocks (multi-line `data:`, comments, `event:`, `id:`, `retry:`).
-- Strict streaming: a block without a terminating blank line stays in a pending buffer and is never dispatched as a complete event. Full-text analysis is opt-in with `parseSse(text, { final: true })`.
+- Strict streaming: a block without a terminating blank line stays in a pending buffer and is never dispatched as a complete event. Full-text analysis is opt-in with `parseSse(text, { final: true })`. [Details](docs/strict-streaming.md).
 - Shows first-chunk latency and total simulated time; values are labeled simulated.
 - Detects common failures: empty `choices`, error events, missing `[DONE]`, truncated payloads.
 - Exports the scenario as JSON, and exports a synthetic RunLens v1 trace.
