@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>StreamScope · SSE fault lab</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2322d3ee'/%3E%3Cpath d='M8 16h5l2-6 2 12 2-6h5' stroke='%23041a2a' stroke-width='2.4' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+  <div class="app">
+    <header class="top">
+      <div class="brand">
+        <div class="mark" aria-hidden="true">
+          <svg viewBox="0 0 32 32" width="26" height="26"><path d="M6 16h5l2-7 3 14 2-7h5" stroke="currentColor" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </div>
+        <div>
+          <div class="eyebrow">Local-first · synthetic only</div>
+          <h1>StreamScope</h1>
+        </div>
+      </div>
+      <div class="top-badges">
+        <span class="badge">No account</span>
+        <span class="badge">No uploads</span>
+        <span class="badge">Simulated timings</span>
+      </div>
+    </header>
+
+    <p class="lede">Watch bytes become SSE events become text. Then break the stream on purpose and see where a parser fails.</p>
+
+    <section class="panel controls">
+      <div class="control-row">
+        <label class="field">
+          <span>Preset</span>
+          <select id="preset">
+            <option value="baseline">Baseline stream</option>
+            <option value="utf8-split">UTF-8 split across chunks</option>
+            <option value="empty-choices">Usage-only empty choices</option>
+            <option value="truncated">Truncated stream</option>
+            <option value="error-event">Upstream error event</option>
+            <option value="no-done">Missing [DONE]</option>
+            <option value="heartbeat-crlf">Heartbeat + CRLF</option>
+            <option value="all-faults">Everything broken</option>
+          </select>
+        </label>
+        <label class="field narrow">
+          <span>Seed</span>
+          <input id="seed" type="number" value="7" min="0" step="1">
+        </label>
+        <div class="buttons">
+          <button id="play" class="btn primary" type="button">Play</button>
+          <button id="step" class="btn" type="button">Step</button>
+          <button id="reset" class="btn" type="button">Reset</button>
+        </div>
+        <div class="spacer"></div>
+        <div class="io">
+          <button id="export-scenario" class="btn" type="button">Export scenario</button>
+          <button id="export-trace" class="btn" type="button">Export RunLens trace</button>
+          <label class="btn file-btn">
+            Import
+            <input id="import-file" type="file" accept=".json,.txt,application/json,text/plain">
+          </label>
+        </div>
+      </div>
+
+      <fieldset class="faults" id="faults">
+        <legend>Break the stream</legend>
+        <label><input type="checkbox" data-fault="splitUtf8"> split UTF-8</label>
+        <label><input type="checkbox" data-fault="crlf"> CRLF</label>
+        <label><input type="checkbox" data-fault="heartbeat"> comment heartbeat</label>
+        <label><input type="checkbox" data-fault="emptyChoices"> empty choices</label>
+        <label><input type="checkbox" data-fault="delayedFirst"> delay first chunk</label>
+        <label><input type="checkbox" data-fault="truncate"> truncate</label>
+        <label><input type="checkbox" data-fault="errorEvent"> error event</label>
+        <label><input type="checkbox" data-fault="missingDone"> missing [DONE]</label>
+      </fieldset>
+      <div id="import-status" class="import-status" role="status"></div>
+    </section>
+
+    <section class="metrics" id="metrics" aria-live="polite"></section>
+
+    <main class="grid">
+      <section class="panel">
+        <div class="panel-head"><h2>Raw bytes</h2><span id="bytes-meta" class="meta"></span></div>
+        <div id="bytes" class="bytes"></div>
+      </section>
+      <section class="panel">
+        <div class="panel-head"><h2>SSE events</h2><span id="events-meta" class="meta"></span></div>
+        <div id="events" class="events"></div>
+      </section>
+      <section class="panel">
+        <div class="panel-head"><h2>Text output</h2><span id="text-meta" class="meta"></span></div>
+        <pre id="text" class="text-out"></pre>
+        <div id="flags" class="flags"></div>
+      </section>
+    </main>
+
+    <section class="panel about">
+      <h2>What this is not</h2>
+      <p>No API proxy, no browser capture, no vendor-log adapter. Timings come from the scenario definition, not the network. Every sample is synthetic; imported files are parsed as text/JSON and never rendered as HTML.</p>
+    </section>
+
+    <footer class="foot">
+      <span>StreamScope v0.1 · MIT</span>
+      <span id="foot-state"></span>
+    </footer>
+  </div>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
