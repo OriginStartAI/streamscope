@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { decodeUtf8Chunks, parseSse, analyzeStream } from '../src/sse.js';
+import { decodeUtf8Chunks, parseSse, parseSseWithPending, analyzeStream } from '../src/sse.js';
 import { createScenario, scenarioToJson, scenarioFromJson, DEFAULT_FAULTS } from '../src/scenario.js';
 import { toRunLensTrace } from '../src/exporters.js';
 
@@ -60,6 +60,36 @@ test('truncated scenario is flagged and loses DONE', () => {
   const analysis = analyzeStream(scenarioText(scenario), { truncated: true });
   assert.equal(analysis.flags.truncated, true);
   assert.equal(analysis.flags.done, false);
+  assert.equal(analysis.flags.pending, true);
+});
+
+test('unterminated trailing block stays pending and is not dispatched', () => {
+  assert.equal(parseSse('data: x').length, 0);
+  const strict = parseSseWithPending('data: x');
+  assert.equal(strict.events.length, 0);
+  assert.equal(strict.pending, 'data: x');
+  assert.equal(parseSse('data: x', { final: true }).length, 1);
+  assert.equal(analyzeStream('data: x').flags.pending, true);
+});
+
+test('splitUtf8 + delayedFirst keeps the first chunk delayed', () => {
+  const scenario = createScenario({ seed: 3, faults: { splitUtf8: true, delayedFirst: true } });
+  assert.equal(scenario.chunks.length, 2);
+  assert.ok(scenario.chunks[0].at_ms >= 900, 'first chunk must keep the delay');
+  assert.ok(scenario.chunks[1].at_ms > scenario.chunks[0].at_ms);
+  assert.equal(scenarioText(scenario), decodeUtf8Chunks(scenario.chunks.map((chunk) => chunk.bytes)));
+});
+
+test('combined faults keep their individual semantics', () => {
+  const scenario = createScenario({
+    seed: 11,
+    faults: { splitUtf8: true, delayedFirst: true, emptyChoices: true, crlf: true, heartbeat: true },
+  });
+  const analysis = analyzeStream(scenarioText(scenario));
+  assert.equal(analysis.flags.emptyChoices, true);
+  assert.equal(analysis.flags.pending, false);
+  assert.ok(analysis.text.includes('Synthetic'));
+  assert.ok(scenario.chunks[0].at_ms >= 900);
 });
 
 test('scenario generation is deterministic for the same seed and faults', () => {

@@ -1,6 +1,6 @@
 {
   "name": "streamscope",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "type": "module",
   "description": "A local SSE fault lab: inspect raw bytes, events, and parser failures. No account, no uploads.",

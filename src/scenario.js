@@ -107,9 +107,11 @@ function buildChunks(segments, faults) {
   if (faults.splitUtf8) {
     const all = concatBytes(segments.map((segment) => encoder.encode(segment.text)));
     const cut = findUtf8Split(all);
+    const firstAt = segments.length ? segments[0].at_ms : 0;
     const total = segments.length ? segments[segments.length - 1].at_ms + 80 : 80;
-    chunks.push({ at_ms: 0, bytes: all.slice(0, cut) });
-    chunks.push({ at_ms: Math.floor(total / 2), bytes: all.slice(cut) });
+    const secondAt = Math.max(firstAt + 1, Math.floor((firstAt + total) / 2));
+    chunks.push({ at_ms: firstAt, bytes: all.slice(0, cut) });
+    chunks.push({ at_ms: secondAt, bytes: all.slice(cut) });
     return chunks;
   }
 

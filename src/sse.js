@@ -16,14 +16,30 @@ export function decodeUtf8Chunks(chunks) {
 
 /**
  * Parse an SSE body into events.
- * Returns every block that contains at least one `data:` field.
+ *
+ * Streaming mode (default): only blocks terminated by a blank line are
+ * dispatched. A trailing unterminated block is returned as `pending` and is
+ * never reported as a complete event. Pass `{ final: true }` only for
+ * full-text analysis, where the caller explicitly accepts the trailing block.
  */
-export function parseSse(text) {
+export function parseSseWithPending(text, { final = false } = {}) {
   const body = String(text ?? '');
   const blocks = body.split(/\r?\n\r?\n/);
-  const events = [];
+  const terminated = /(?:\r?\n){2}$/.test(body);
 
-  for (const block of blocks) {
+  let completeBlocks;
+  let pending = '';
+  if (terminated) {
+    completeBlocks = blocks.filter((block) => block !== '');
+  } else if (final) {
+    completeBlocks = blocks;
+  } else {
+    pending = blocks.length ? blocks[blocks.length - 1] : '';
+    completeBlocks = blocks.slice(0, -1);
+  }
+
+  const events = [];
+  for (const block of completeBlocks) {
     if (block === '') continue;
     const record = {
       event: 'message',
@@ -59,18 +75,27 @@ export function parseSse(text) {
     });
   }
 
-  return events;
+  return { events, pending };
 }
 
-/** Inspect a decoded stream and report common failure modes. */
+/** Convenience wrapper: complete events only (strict by default). */
+export function parseSse(text, options = {}) {
+  return parseSseWithPending(text, options).events;
+}
+
+/**
+ * Inspect a decoded stream and report common failure modes.
+ * Strict streaming by default: an unterminated trailing block stays pending.
+ */
 export function analyzeStream(text, options = {}) {
-  const events = parseSse(text);
+  const { events, pending } = parseSseWithPending(text, { final: Boolean(options.final) });
   const flags = {
     done: events.some((event) => event.data.trim() === '[DONE]'),
     errorEvent: events.some((event) => event.event === 'error'),
     emptyChoices: false,
     missingDone: false,
     truncated: Boolean(options.truncated),
+    pending: pending.trim() !== '',
   };
   let textOut = '';
 
@@ -94,5 +119,5 @@ export function analyzeStream(text, options = {}) {
   }
 
   flags.missingDone = !flags.done;
-  return { events, flags, text: textOut };
+  return { events, pending, flags, text: textOut };
 }

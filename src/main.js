@@ -65,11 +65,11 @@ function render() {
   const chunks = revealedChunks();
   const bytes = chunks.map((chunk) => chunk.bytes);
   const text = decodeUtf8Chunks(bytes);
-  const analysis = analyzeStream(text, { truncated: state.scenario.faults.truncate });
+  const analysis = analyzeStream(text, { final: false, truncated: state.scenario.faults.truncate });
   state.analysis = analysis;
 
   renderBytes(chunks);
-  renderEvents(analysis.events);
+  renderEvents(analysis);
   renderText(analysis);
   renderMetrics(chunks, analysis);
   $('#foot-state').textContent =
@@ -122,10 +122,11 @@ function prettyData(data) {
   }
 }
 
-function renderEvents(events) {
+function renderEvents(analysis) {
   const container = $('#events');
-  $('#events-meta').textContent = `${events.length} events`;
-  if (!events.length) {
+  const events = analysis.events;
+  $('#events-meta').textContent = `${events.length} events${analysis.pending ? ' · 1 pending block' : ''}`;
+  if (!events.length && !analysis.pending) {
     container.innerHTML = '<div class="meta">Events appear as data lines complete.</div>';
     return;
   }
@@ -136,7 +137,13 @@ function renderEvents(events) {
         <span class="tag">#${index + 1}</span>
       </div>
       <pre class="event-data">${esc(prettyData(event.data))}</pre>
-    </div>`).join('');
+    </div>`).join('')
+    + (analysis.pending
+      ? `<div class="event-card pending">
+           <div class="event-head"><span><b>pending buffer</b> · not dispatched</span><span class="tag">incomplete</span></div>
+           <pre class="event-data">${esc(analysis.pending.slice(0, 400))}</pre>
+         </div>`
+      : '');
 }
 
 function renderText(analysis) {
@@ -145,6 +152,7 @@ function renderText(analysis) {
   const flags = analysis.flags;
   const chips = [
     flags.done ? '<span class="flag ok">DONE received</span>' : '<span class="flag bad">no [DONE]</span>',
+    flags.pending ? '<span class="flag warn">unterminated block buffered</span>' : '',
     flags.emptyChoices ? '<span class="flag warn">empty choices</span>' : '',
     flags.errorEvent ? '<span class="flag bad">error event</span>' : '',
     flags.truncated ? '<span class="flag bad">truncated</span>' : '',
